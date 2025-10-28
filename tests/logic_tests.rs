@@ -134,7 +134,6 @@ fn test_clean_tasks_removes_done() {
     assert!(clean_tasks().is_ok());
 
     let new_tasks = todo_rust::saver::load_tasks().unwrap();
-    // ✅ Le premier (Done) est supprimé, il reste le 2
     assert_eq!(new_tasks.len(), 1);
     assert_eq!(new_tasks[0].title, "B");
     clean_test_env(testid);
