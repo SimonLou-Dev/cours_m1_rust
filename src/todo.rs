@@ -14,5 +14,5 @@ pub struct Task {
     pub status: Status,
 
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub due_date: Option<NaiveDate>, 
+    pub due_date: Option<NaiveDate>,
 }

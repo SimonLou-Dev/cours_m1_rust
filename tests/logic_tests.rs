@@ -76,7 +76,7 @@ fn test_add_task_ok() {
 fn test_add_task_invalid_date() {
     let testid : u32 = setup_test_env();
     let result = add_task("Tâche invalide".into(), Some("32/13/2020".into()));
-    assert!(result.is_ok());
+    assert!(result.is_err());
     clean_test_env(testid);
 }
 

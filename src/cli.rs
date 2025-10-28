@@ -1,7 +1,7 @@
 use clap::{Parser, Subcommand};
 
 #[derive(Parser, Debug)]
-#[command(name = "todo")]
+#[command(name = "todo_rust")]
 #[command(about = "CLI de TODO en Rust")]
 pub struct Cli {
     #[command(subcommand)]
