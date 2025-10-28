@@ -59,6 +59,41 @@ pub fn list_overdue() -> Result<()> {
     Ok(())
 }
 
+pub fn calculate_due_date(due: Option<NaiveDate>, status: &Status) -> String {
+    // Si pas d’échéance → on ne retourne rien
+    let Some(due) = due else {
+        return "".to_string();
+    };
+
+    let today = Local::now().date_naive();
+    let diff_days = (due - today).num_days();
+    let formatted_date = format!("{:02}/{:02}/{}", due.day(), due.month(), due.year());
+
+    if *status == Status::Done {
+        // ✅ Tâche terminée → date grisée
+        format!("{}", format!("📅 échéance: {}", formatted_date).dimmed().italic())
+    } else if diff_days < 0 {
+        // ⚠️ Dépassée
+        format!(
+            "{}",
+            format!("📅 échéance: {} (en retard de {} j) ⚠️", formatted_date, diff_days.abs())
+                .red()
+                .bold()
+        )
+    } else if diff_days == 0 {
+        // 📅 Aujourd’hui
+        format!("{}", format!("📅 échéance: {} (aujourd’hui)", formatted_date).yellow().bold())
+    } else {
+        // 🕐 À venir
+        format!(
+            "{}",
+            format!("📅 échéance: {} (dans {} j)", formatted_date, diff_days)
+                .cyan()
+                .bold()
+        )
+    }
+}
+
 pub fn list_tasks() -> Result<()> {
     let mut tasks = load_tasks()?;
     if tasks.is_empty() {
@@ -94,39 +129,7 @@ pub fn list_tasks() -> Result<()> {
         println!("{}", "─".repeat(45).dimmed());
 
         for t in section {
-            let due_str = if let Some(due) = t.due_date {
-                // Calcul du nombre de jours restants
-                let diff_days = (due - today).num_days();
 
-                // Format européen : jj/mm/aaaa
-                let formatted_date = format!("{:02}/{:02}/{}", due.day(), due.month(), due.year());
-
-                if t.status == Status::Done {
-                    // ✅ Tâche terminée → date grisée
-                    format!("{}", format!("échéance: {}", formatted_date).dimmed().italic())
-                } else if diff_days < 0 {
-                    // ⚠️ Dépassée
-                    format!(
-                        "{}",
-                        format!("échéance: {} (en retard de {} j) ⚠️", formatted_date, diff_days.abs())
-                            .red()
-                            .bold()
-                    )
-                } else if diff_days == 0 {
-                    // 📅 Aujourd’hui
-                    format!("{}", format!("échéance: {} (aujourd’hui)", formatted_date).yellow().bold())
-                } else {
-                    // 🕐 À venir
-                    format!(
-                        "{}",
-                        format!("échéance: {} (dans {} j)", formatted_date, diff_days)
-                            .cyan()
-                            .bold()
-                    )
-                }
-            } else {
-                "".to_string()
-            };
 
             let status_color = match t.status {
                 Status::Todo => |s: &str| s.white(),
@@ -138,7 +141,7 @@ pub fn list_tasks() -> Result<()> {
                 "{:<3} {:<25} {}",
                 t.id.to_string().dimmed(),
                 status_color(&t.title),
-                due_str
+                calculate_due_date(t.due_date, &t.status)
             );
         }
     }
@@ -271,4 +274,3 @@ fn export_csv(tasks: &[Task]) -> Result<()> {
     println!("✅ Export CSV créé : todo_export.csv");
     Ok(())
 }
-
