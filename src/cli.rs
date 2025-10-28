@@ -44,6 +44,12 @@ pub enum Commands {
     /// Liste les tâches en retard
     Overdue,
 
+    /// Exporter les tâches (markdown ou csv)
+    Export {
+        #[arg(long, value_parser = ["markdown", "csv"])]
+        format: String,
+    },
+
     /// Quitter le programme
     Quit,
 }

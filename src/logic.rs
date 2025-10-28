@@ -4,6 +4,8 @@ use serde::__private228::de::IdentifierDeserializer;
 use crate::errors::TodoError;
 use crate::todo::{Task, Status};
 use crate::saver::{load_tasks, save_tasks};
+use std::fs::File;
+use std::io::Write;
 
 type Result<T> = std::result::Result<T, TodoError>;
 
@@ -192,3 +194,81 @@ pub fn done_task(id: usize) -> Result<()> {
         Err(TodoError::NotFound(id)) // ✅ pas de ; ici sinon tu perds l’erreur
     }
 }
+
+
+
+pub fn export_tasks(format: &str) -> Result<()> {
+    let tasks = load_tasks()?;
+    if tasks.is_empty() {
+        println!("{}", "📭 Aucune tâche à exporter.".dimmed());
+        return Ok(());
+    }
+
+    match format {
+        "markdown" => export_markdown(&tasks),
+        "csv" => export_csv(&tasks),
+        _ => Err(TodoError::InvalidInput(format.to_string())),
+    }
+}
+
+fn export_markdown(tasks: &[Task]) -> Result<()> {
+    let mut file = File::create("todo_export.md")?;
+    writeln!(file, "# 📋 Liste des tâches")?;
+    writeln!(file, "| ID | Statut | Tâche | Échéance |")?;
+    writeln!(file, "|----|---------|--------|-----------|")?;
+
+    for t in tasks {
+        let status = match t.status {
+            Status::Todo => "📝 À faire",
+            Status::Started => "🚀 En cours",
+            Status::Done => "✅ Terminée",
+        };
+
+        let due_str = if let Some(d) = t.due_date {
+            format!("{:02}/{:02}/{}", d.day(), d.month(), d.year())
+        } else {
+            "-".to_string()
+        };
+
+        writeln!(
+            file,
+            "| {} | {} | {} | {} |",
+            t.id, status, t.title.replace("|", "\\|"), due_str
+        )?;
+    }
+
+    println!("✅ Export Markdown créé : todo_export.md");
+    Ok(())
+}
+
+fn export_csv(tasks: &[Task]) -> Result<()> {
+    let mut file = File::create("todo_export.csv")?;
+    writeln!(file, "id,status,title,due_date")?;
+
+    for t in tasks {
+        let status = match t.status {
+            Status::Todo => "Todo",
+            Status::Started => "Started",
+            Status::Done => "Done",
+        };
+
+        let due_str = if let Some(d) = t.due_date {
+            format!("{:02}/{:02}/{}", d.day(), d.month(), d.year())
+        } else {
+            "".to_string()
+        };
+
+        writeln!(
+            file,
+            "{},{},\"{}\",{}",
+            t.id,
+            status,
+            t.title.replace("\"", "\"\""),
+            due_str
+        )?;
+    }
+
+    println!("✅ Export CSV créé : todo_export.csv");
+    Ok(())
+}
+

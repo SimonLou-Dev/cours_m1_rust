@@ -11,4 +11,9 @@ pub enum TodoError {
 
     #[error("Tâche avec l'ID {0} introuvable")]
     NotFound(usize),
+
+    #[error("Entrée invalide")]
+    InvalidInput(String),
+    
+    
 }

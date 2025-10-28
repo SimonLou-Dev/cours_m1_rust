@@ -456,6 +456,7 @@ dependencies = [
  "chrono",
  "clap",
  "colored",
+ "log",
  "serde",
  "serde_json",
  "tempfile",

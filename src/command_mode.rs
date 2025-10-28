@@ -1,3 +1,4 @@
+use log::log;
 use crate::{cli::Commands, logic};
 use crate::errors::TodoError;
 
@@ -7,6 +8,7 @@ pub fn handle_command(cmd: Commands) -> bool {
             TodoError::NotFound(id) => eprintln!("❌ Tâche {} introuvable.", id),
             TodoError::Io(err) => eprintln!("💾 Erreur fichier: {}", err),
             TodoError::Json(err) => eprintln!("⚠️  Erreur JSON: {}", err),
+            TodoError::InvalidInput(err) => eprintln!("⚠️  Erreur d'entrée: {}", err)
         }
         true // on continue le programme malgré l'erreur
     })
@@ -24,6 +26,9 @@ fn execute_command(cmd: Commands) -> Result<bool, TodoError> {
         Commands::Quit => return Ok(false),
         Commands::Clean => logic::clean_tasks()?,
         Commands::Overdue => logic::list_overdue()?,
+        Commands::Export { format } => {
+            logic::export_tasks(&format)?;
+        }
     }
     Ok(true)
 }
