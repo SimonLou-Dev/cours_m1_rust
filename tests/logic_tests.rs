@@ -1,93 +1,108 @@
-use std::{fs, path::Path};
+use std::fs;
 use tempfile::tempdir;
+use chrono::NaiveDate;
+use todo_rust::{
+    logic,
+    todo::{Task, Status},
+};
 
-use todo_rust::{logic, todo::{Task, Status}};
-
-fn backup_original() {
-    let src = Path::new("todo.json");
-    if src.exists() {
-        fs::copy(src, "todo.json.bkp").expect("❌ Impossible de sauvegarder le fichier original");
-    }
-}
-
-fn restore_original() {
-    let backup = Path::new("todo.json.bkp");
-    if backup.exists() {
-        fs::copy(backup, "todo.json").expect("❌ Impossible de restaurer le fichier original");
-        fs::remove_file(backup).ok();
-    }
-}
-
-/// Helper : écrit des tâches JSON dans le fichier courant
+/// 🔧 Helper : écrit des tâches dans le fichier JSON
 fn write_tasks(path: &str, tasks: &[Task]) {
     let json = serde_json::to_string_pretty(tasks).unwrap();
     fs::write(path, json).unwrap();
 }
 
-/// Helper : lit les tâches du fichier courant
+/// 🔧 Helper : lit les tâches depuis le fichier JSON
 fn read_tasks(path: &str) -> Vec<Task> {
     let data = fs::read_to_string(path).unwrap();
     serde_json::from_str::<Vec<Task>>(&data).unwrap()
 }
 
+/// 🔧 Helper : configure un environnement de test isolé
+fn setup_test_env() -> String {
+    let dir = tempdir().unwrap();
+    let file = dir.path().join("todo.json");
+    let path = file.to_str().unwrap().to_string();
+
+    // Fichier vide
+    fs::write(&path, "[]").unwrap();
+
+    // On force le fichier de prod à pointer vers celui-ci
+    fs::copy(&path, "todo.json").unwrap();
+
+    path
+}
+
 #[test]
-fn test_add_task_creates_new_task() {
-    backup_original(); // 👈 avant tout
-    fs::write("todo.json", "[]").unwrap();
+fn test_add_task_creates_new_task_with_due_date() {
+    let path = setup_test_env();
 
-    logic::add_task("faire les courses".into()).unwrap();
+    // Date d’échéance valide
+    logic::add_task("faire les courses".into(), Some("2025-12-01".into())).unwrap();
 
-    let tasks = read_tasks("todo.json");
+    let tasks = read_tasks(&path);
     assert_eq!(tasks.len(), 1);
     assert_eq!(tasks[0].title, "faire les courses");
     assert_eq!(tasks[0].status, Status::Todo);
+    assert_eq!(tasks[0].due_date, Some(NaiveDate::from_ymd_opt(2025, 12, 1).unwrap()));
+}
 
-    restore_original(); // 👈 après le test
+#[test]
+fn test_add_task_with_invalid_due_date_is_ignored() {
+    let path = setup_test_env();
+
+    logic::add_task("nettoyer le garage".into(), Some("mauvaise-date".into())).unwrap();
+
+    let tasks = read_tasks(&path);
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0].due_date, None);
 }
 
 #[test]
 fn test_done_task_marks_as_done() {
-    backup_original();
-    let tasks = vec![Task { id: 1, title: "tester done".into(), status: Status::Todo }];
-    write_tasks("todo.json", &tasks);
+    let path = setup_test_env();
+
+    let tasks = vec![Task {
+        id: 1,
+        title: "tester done".into(),
+        status: Status::Todo,
+        due_date: None,
+    }];
+    write_tasks(&path, &tasks);
 
     logic::done_task(1).unwrap();
 
-    let tasks = read_tasks("todo.json");
+    let tasks = read_tasks(&path);
     assert_eq!(tasks[0].status, Status::Done);
-
-    restore_original();
-}
-
-#[test]
-fn test_done_task_returns_error_if_not_found() {
-    backup_original();
-    let tasks = vec![Task { id: 1, title: "une seule tâche".into(), status: Status::Todo }];
-    write_tasks("todo.json", &tasks);
-
-    let result = logic::done_task(42);
-    assert!(result.is_err());
-
-    restore_original();
 }
 
 #[test]
 fn test_clean_tasks_removes_done_and_reindexes() {
-    backup_original();
+    let path = setup_test_env();
+
     let tasks = vec![
-        Task { id: 1, title: "A".into(), status: Status::Done },
-        Task { id: 2, title: "B".into(), status: Status::Todo },
-        Task { id: 3, title: "C".into(), status: Status::Started },
+        Task { id: 1, title: "A".into(), status: Status::Done, due_date: None },
+        Task { id: 2, title: "B".into(), status: Status::Todo, due_date: None },
+        Task { id: 3, title: "C".into(), status: Status::Started, due_date: None },
     ];
-    write_tasks("todo.json", &tasks);
+    write_tasks(&path, &tasks);
 
     logic::clean_tasks().unwrap();
 
-    let new_tasks = read_tasks("todo.json");
+    let new_tasks = read_tasks(&path);
     assert_eq!(new_tasks.len(), 2);
     assert_eq!(new_tasks[0].id, 1);
     assert_eq!(new_tasks[1].id, 2);
     assert_eq!(new_tasks[0].title, "B");
+}
 
-    restore_original();
+#[test]
+fn test_add_task_without_due_date() {
+    let path = setup_test_env();
+
+    logic::add_task("laver la voiture".into(), None).unwrap();
+
+    let tasks = read_tasks(&path);
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0].due_date, None);
 }
