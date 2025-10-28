@@ -2,6 +2,7 @@ use std::{env, fs};
 use std::fs::OpenOptions;
 use std::io::{Read, Write};
 use std::path::Path;
+use colored::Colorize;
 use crate::errors::TodoError;
 use crate::todo::Task;
 
@@ -14,7 +15,7 @@ type Result<T> = std::result::Result<T, TodoError>;
 pub fn init_file() -> Result<()> {
     if !Path::new(&file_path()).exists() {
         fs::write(file_path(), "[]")?;
-        println!("📁 Fichier {} créé.", file_path());
+        println!("{}", format!("📁 Fichier {} créé.", file_path()).dimmed().italic());
     }
     Ok(())
 }

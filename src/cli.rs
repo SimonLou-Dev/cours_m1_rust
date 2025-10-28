@@ -13,10 +13,10 @@ pub enum Commands {
     /// Ajouter une nouvelle tâche
     Add {
         /// Le texte décrivant la tâche à ajouter
-        #[arg(help = "Texte de la tâche à créer")]
-        text: String,
+        #[arg(required = true, num_args(1..))]
+        text: Vec<String>,
 
-        // 🗓️ Date d’échéance au format YYYY-MM-DD (facultatif)
+        /// Date d’échéance au format YYYY-MM-DD (facultatif)
         #[arg(long)]
         due: Option<String>,
     },
@@ -41,7 +41,7 @@ pub enum Commands {
     /// Supprimer les tâches terminées et réindexer les autres
     Clean,
 
-    //Liste les tâches en retard
+    /// Liste les tâches en retard
     Overdue,
 
     /// Quitter le programme

@@ -1,19 +1,33 @@
+use std::fmt::format;
 use crate::{cli::Cli, command_mode::handle_command};
 use std::io::{self, Write};
 use clap::Parser;
+use colored::*;
+use clap::CommandFactory; // pour le help automatique
 
+fn print_banner() {
+    let banner = r#"
+########################################
+#        RUST TODO CLI             #
+########################################
+"#;
+
+    println!("{}", banner.blue().bold());
+
+    let mut cmd = Cli::command();
+    let _ = cmd.print_help();
+    println!();
+}
 pub fn run() {
-    println!("📋 Bienvenue dans ton TODO CLI interactif !");
-    println!("Commandes : add <texte>, list, start <id>, done <id>, quit");
-    println!("(↑ pour rappeler la dernière commande)\n");
+    print_banner();
 
     loop {
-        print!("> ");
+        print!("rust_todo> ");
         io::stdout().flush().unwrap();
 
         let mut line = String::new();
         if io::stdin().read_line(&mut line).is_err() {
-            println!("Erreur de lecture...");
+            println!("{}", "Erreur de lecture...".to_string().red().bold());
             continue;
         }
 
@@ -21,7 +35,7 @@ pub fn run() {
         if line.is_empty() {
             continue;
         }
-        
+
 
         let args = std::iter::once("todo".to_string())
             .chain(line.split_whitespace().map(|s| s.to_string()))

@@ -14,7 +14,10 @@ pub fn handle_command(cmd: Commands) -> bool {
 
 fn execute_command(cmd: Commands) -> Result<bool, TodoError> {
     match cmd {
-        Commands::Add { text, due } => logic::add_task(text, due)?,
+        Commands::Add { text, due } => {
+            let title = text.join(" "); // recompose la phrase
+            logic::add_task(title, due)?;
+        },
         Commands::List => logic::list_tasks()?,
         Commands::Start { id } => logic::start_task(id)?,
         Commands::Done { id } => logic::done_task(id)?,
