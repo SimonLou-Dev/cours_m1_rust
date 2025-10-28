@@ -38,14 +38,14 @@ pub fn load_tasks() -> Result<Vec<Task>> {
 
 // Sauvegarder toutes les tâches dans le fichier JSON
 pub fn save_tasks(tasks: &Vec<Task>) -> Result<()> {
-    let json = serde_json::to_string_pretty(tasks)?; // ✅ propage automatiquement les erreurs JSON
+    let json = serde_json::to_string_pretty(tasks)?;
 
     let mut file = OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(true)
-        .open(file_path())?; // ✅ propage l’erreur d’ouverture du fichier
+        .open(file_path())?;
 
-    file.write_all(json.as_bytes())?; // ✅ propage l’erreur d’écriture
+    file.write_all(json.as_bytes())?;
     Ok(())
 }

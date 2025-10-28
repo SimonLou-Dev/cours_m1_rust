@@ -1,6 +1,5 @@
 use chrono::{Local, NaiveDate, Datelike};
 use colored::Colorize;
-use serde::__private228::de::IdentifierDeserializer;
 use crate::errors::TodoError;
 use crate::todo::{Task, Status};
 use crate::saver::{load_tasks, save_tasks};
@@ -10,7 +9,7 @@ use std::io::Write;
 type Result<T> = std::result::Result<T, TodoError>;
 
 pub fn add_task(text: String, due: Option<String>) -> Result<()> {
-    let mut tasks = load_tasks()?; // ✅ propage erreur JSON/IO
+    let mut tasks = load_tasks()?;
     let id = tasks.len() + 1; //  éviter id=0 si vide
 
     let due_date = if let Some(d) = due {
@@ -70,10 +69,10 @@ pub fn calculate_due_date(due: Option<NaiveDate>, status: &Status) -> String {
     let formatted_date = format!("{:02}/{:02}/{}", due.day(), due.month(), due.year());
 
     if *status == Status::Done {
-        // ✅ Tâche terminée → date grisée
+        // Tâche terminée → date grisée
         format!("{}", format!("📅 échéance: {}", formatted_date).dimmed().italic())
     } else if diff_days < 0 {
-        // ⚠️ Dépassée
+        // Dépassée
         format!(
             "{}",
             format!("📅 échéance: {} (en retard de {} j) ⚠️", formatted_date, diff_days.abs())
@@ -81,7 +80,7 @@ pub fn calculate_due_date(due: Option<NaiveDate>, status: &Status) -> String {
                 .bold()
         )
     } else if diff_days == 0 {
-        // 📅 Aujourd’hui
+        // Aujourd’hui
         format!("{}", format!("📅 échéance: {} (aujourd’hui)", formatted_date).yellow().bold())
     } else {
         // 🕐 À venir
@@ -110,8 +109,6 @@ pub fn list_tasks() -> Result<()> {
 
     println!("\n{}", "📋 Liste des tâches (triées par statut) :".bold().underline());
 
-    //a Grouper par statut
-    let today = Local::now().date_naive();
 
     let groups = [
         (Status::Todo, "📝 À faire".white().bold()),

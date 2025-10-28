@@ -1,9 +1,8 @@
-use std::fmt::format;
 use crate::{cli::Cli, command_mode::handle_command};
 use std::io::{self, Write};
 use clap::Parser;
 use colored::*;
-use clap::CommandFactory; // pour le help automatique
+use clap::CommandFactory; 
 
 fn print_banner() {
     let banner = r#"

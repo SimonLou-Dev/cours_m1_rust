@@ -1,4 +1,3 @@
-use log::log;
 use crate::{cli::Commands, logic};
 use crate::errors::TodoError;
 
