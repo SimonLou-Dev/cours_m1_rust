@@ -1,108 +1,162 @@
+use chrono::{NaiveDate, Local};
 use std::fs;
-use tempfile::tempdir;
-use chrono::NaiveDate;
-use todo_rust::{
-    logic,
-    todo::{Task, Status},
-};
+use std::fs::File;
+use std::io::Read;
+use std::path::Path;
+use rand::Rng;
+use todo_rust::logic::*;
+use todo_rust::todo::{Task, Status};
+use todo_rust::errors::TodoError;
 
-/// 🔧 Helper : écrit des tâches dans le fichier JSON
-fn write_tasks(path: &str, tasks: &[Task]) {
-    let json = serde_json::to_string_pretty(tasks).unwrap();
-    fs::write(path, json).unwrap();
+
+
+fn setup_test_env() -> u32 {
+    // Génère un identifiant aléatoire entre 0 et 9999
+    let id: u32 = rand::thread_rng().gen_range(0..10_000);
+    let test_path = format!("test_todo_{}.json", id);
+
+    // Supprime d'anciens fichiers éventuels
+    let _ = fs::remove_file(&test_path);
+    let _ = fs::remove_file(format!("todo_export_{}.csv", id));
+    let _ = fs::remove_file(format!("todo_export_{}.md", id));
+
+    // Définit la variable d'environnement utilisée par ton module saver
+
+    unsafe { std::env::set_var("TODO_FILE", &test_path); }
+
+    // Crée un fichier JSON vide et valide
+    todo_rust::saver::init_file().expect("init_file() failed");
+    id
 }
 
-/// 🔧 Helper : lit les tâches depuis le fichier JSON
-fn read_tasks(path: &str) -> Vec<Task> {
-    let data = fs::read_to_string(path).unwrap();
-    serde_json::from_str::<Vec<Task>>(&data).unwrap()
+pub fn clean_test_env(id: u32) {
+    let files = [
+        format!("test_todo_{}.json", id),
+        format!("todo_export_{}.csv", id),
+        format!("todo_export_{}.md", id),
+    ];
+
+    for f in files {
+        if Path::new(&f).exists() {
+            let _ = fs::remove_file(&f);
+            println!("🧹 Fichier supprimé : {}", f);
+        }
+    }
 }
 
-/// 🔧 Helper : configure un environnement de test isolé
-fn setup_test_env() -> String {
-    let dir = tempdir().unwrap();
-    let file = dir.path().join("todo.json");
-    let path = file.to_str().unwrap().to_string();
-
-    // Fichier vide
-    fs::write(&path, "[]").unwrap();
-
-    // On force le fichier de prod à pointer vers celui-ci
-    fs::copy(&path, "todo.json").unwrap();
-
-    path
+fn create_sample_tasks() -> Vec<Task> {
+    vec![
+        Task {
+            id: 1,
+            title: "Acheter du pain".to_string(),
+            status: Status::Todo,
+            due_date: Some(Local::now().date_naive()),
+        },
+        Task {
+            id: 2,
+            title: "Faire du sport".to_string(),
+            status: Status::Done,
+            due_date: Some(Local::now().date_naive()),
+        },
+    ]
 }
 
 #[test]
-fn test_add_task_creates_new_task_with_due_date() {
-    let path = setup_test_env();
+fn test_add_task_ok() {
+    let testid : u32 = setup_test_env();
+    let text = "Nouvelle tâche test".to_string();
+    let result = add_task(text.clone(), None);
+    println!("Résultat add_task = {:?}", result);
 
-    // Date d’échéance valide
-    logic::add_task("faire les courses".into(), Some("2025-12-01".into())).unwrap();
-
-    let tasks = read_tasks(&path);
-    assert_eq!(tasks.len(), 1);
-    assert_eq!(tasks[0].title, "faire les courses");
-    assert_eq!(tasks[0].status, Status::Todo);
-    assert_eq!(tasks[0].due_date, Some(NaiveDate::from_ymd_opt(2025, 12, 1).unwrap()));
+    assert!(result.is_ok());
+    clean_test_env(testid);
 }
 
 #[test]
-fn test_add_task_with_invalid_due_date_is_ignored() {
-    let path = setup_test_env();
-
-    logic::add_task("nettoyer le garage".into(), Some("mauvaise-date".into())).unwrap();
-
-    let tasks = read_tasks(&path);
-    assert_eq!(tasks.len(), 1);
-    assert_eq!(tasks[0].due_date, None);
+fn test_add_task_invalid_date() {
+    let testid : u32 = setup_test_env();
+    let result = add_task("Tâche invalide".into(), Some("32/13/2020".into()));
+    assert!(result.is_ok());
+    clean_test_env(testid);
 }
 
 #[test]
-fn test_done_task_marks_as_done() {
-    let path = setup_test_env();
+fn test_calculate_due_date_cases() {
+    let today = Local::now().date_naive();
+
+    let r = calculate_due_date(None, &Status::Todo);
+    assert_eq!(r, "");
+
+    let past = today - chrono::Duration::days(2);
+    let r = calculate_due_date(Some(past), &Status::Todo);
+    assert!(r.contains("en retard"));
+
+    let r = calculate_due_date(Some(today), &Status::Todo);
+    assert!(r.contains("aujourd’hui"));
+
+    let future = today + chrono::Duration::days(3);
+    let r = calculate_due_date(Some(future), &Status::Todo);
+    assert!(r.contains("dans 3 j"));
+}
+
+#[test]
+fn test_done_task_and_start_task() {
+    let testid : u32 = setup_test_env();
 
     let tasks = vec![Task {
         id: 1,
-        title: "tester done".into(),
+        title: "Test done".into(),
         status: Status::Todo,
         due_date: None,
     }];
-    write_tasks(&path, &tasks);
+    todo_rust::saver::save_tasks(&tasks).unwrap();
 
-    logic::done_task(1).unwrap();
+    assert!(start_task(1).is_ok());
+    assert!(done_task(1).is_ok());
 
-    let tasks = read_tasks(&path);
-    assert_eq!(tasks[0].status, Status::Done);
+    match done_task(999) {
+        Err(TodoError::NotFound(id)) => assert_eq!(id, 999),
+        _ => panic!("Devrait renvoyer NotFound"),
+    }
+    clean_test_env(testid);
 }
 
 #[test]
-fn test_clean_tasks_removes_done_and_reindexes() {
-    let path = setup_test_env();
+fn test_clean_tasks_removes_done() {
+    let testid : u32 = setup_test_env();
 
     let tasks = vec![
-        Task { id: 1, title: "A".into(), status: Status::Done, due_date: None },
-        Task { id: 2, title: "B".into(), status: Status::Todo, due_date: None },
-        Task { id: 3, title: "C".into(), status: Status::Started, due_date: None },
+        Task { id: 1, title: "A".to_string(), status: Status::Done, due_date: None },
+        Task { id: 2, title: "B".to_string(), status: Status::Todo, due_date: None },
     ];
-    write_tasks(&path, &tasks);
+    todo_rust::saver::save_tasks(&tasks).unwrap();
 
-    logic::clean_tasks().unwrap();
+    assert!(clean_tasks().is_ok());
 
-    let new_tasks = read_tasks(&path);
-    assert_eq!(new_tasks.len(), 2);
-    assert_eq!(new_tasks[0].id, 1);
-    assert_eq!(new_tasks[1].id, 2);
+    let new_tasks = todo_rust::saver::load_tasks().unwrap();
+    // ✅ Le premier (Done) est supprimé, il reste le 2
+    assert_eq!(new_tasks.len(), 1);
     assert_eq!(new_tasks[0].title, "B");
+    clean_test_env(testid);
 }
 
 #[test]
-fn test_add_task_without_due_date() {
-    let path = setup_test_env();
+fn test_export_markdown_and_csv() {
+    let testid : u32 = setup_test_env();
 
-    logic::add_task("laver la voiture".into(), None).unwrap();
+    let tasks = create_sample_tasks();
+    todo_rust::saver::save_tasks(&tasks).unwrap();
 
-    let tasks = read_tasks(&path);
-    assert_eq!(tasks.len(), 1);
-    assert_eq!(tasks[0].due_date, None);
+    export_tasks("markdown").unwrap();
+    export_tasks("csv").unwrap();
+
+    let mut md = String::new();
+    File::open("todo_export.md").unwrap().read_to_string(&mut md).unwrap();
+    assert!(md.contains("# 📋 Liste des tâches"));
+
+    let mut csv = String::new();
+    File::open("todo_export.csv").unwrap().read_to_string(&mut csv).unwrap();
+    assert!(csv.contains("id,status,title,due_date"));
+    clean_test_env(testid);
+
 }

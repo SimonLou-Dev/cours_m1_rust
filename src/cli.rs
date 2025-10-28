@@ -16,7 +16,7 @@ pub enum Commands {
         #[arg(required = true, num_args(1..))]
         text: Vec<String>,
 
-        /// Date d’échéance au format YYYY-MM-DD (facultatif)
+        /// Date d’échéance au format DD/MM/YYYY (facultatif)
         #[arg(long)]
         due: Option<String>,
     },
