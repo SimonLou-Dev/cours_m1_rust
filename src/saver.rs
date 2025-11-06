@@ -22,7 +22,7 @@ pub fn init_file() -> Result<()> {
 
 
 // Charger toutes les tâches depuis le fichier JSON
-pub fn load_tasks() -> Result<Vec<Task>> {
+pub fn load_tasks() -> Result<Vec<Task>> { // std::result::Result<Vec<Tass>, TodoError>
     let mut file = OpenOptions::new().read(true).open(file_path())?;
 
     let mut contents = String::new();

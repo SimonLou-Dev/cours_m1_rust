@@ -27,7 +27,7 @@ fn execute_command(cmd: Commands) -> Result<bool, TodoError> {
         Commands::Overdue => logic::list_overdue()?,
         Commands::Export { format } => {
             logic::export_tasks(&format)?;
-        }
+        },
     }
     Ok(true)
 }
